@@ -14,6 +14,16 @@ export interface Store {
   saveReport(p: Project, r: Report): Promise<void>;
   uploadPhoto(p: Project, blob: Blob, name: string): Promise<string>; // id del file
   photoUrl(p: Project, fileId: string): Promise<string>;
+  /** Salva il PDF del rapportino nella cartella Rapportini */
+  savePdf(p: Project, date: string, blob: Blob): Promise<void>;
+}
+
+/** Contenuto di una foto già caricata, per inserirla nel PDF */
+export async function photoBlob(store: Store, p: Project, fileId: string): Promise<Blob | null> {
+  const url = await store.photoUrl(p, fileId);
+  if (!url) return null;
+  const res = await fetch(url);
+  return res.ok ? res.blob() : null;
 }
 
 const MASTER = "https://app.connect.trimble.com/tc/api/2.0/";
@@ -116,7 +126,10 @@ class TrimbleStore implements Store {
   async reports(p: Project): Promise<Report[]> {
     const folder = await this.folder(p, await this.root(p), "Rapportini", false);
     if (!folder) return [];
-    const files = (await this.items(p, folder)).filter((i) => i.type === "FILE" && /^Rapportino \d{4}-\d{2}-\d{2}.*\.json$/i.test(i.name));
+    // i dati stanno in Rapportini/Dati; i primi rapportini erano direttamente in Rapportini
+    const data = await this.folder(p, folder, "Dati", false);
+    const all = [...await this.items(p, folder), ...(data ? await this.items(p, data) : [])];
+    const files = all.filter((i) => i.type === "FILE" && /^Rapportino \d{4}-\d{2}-\d{2}.*\.json$/i.test(i.name));
     // per ogni data vale il file più recente (le correzioni possono creare file con suffisso)
     const latest = new Map<string, Item>();
     for (const f of files) {
@@ -128,17 +141,26 @@ class TrimbleStore implements Store {
     return loaded.filter(isReport);
   }
 
-  async saveReport(p: Project, r: Report): Promise<void> {
-    const folder = (await this.folder(p, await this.root(p), "Rapportini", true))!;
-    const blob = new Blob([JSON.stringify(r, null, 1)], { type: "application/json" });
+  /** Carica un file; se Trimble Connect rifiuta lo stesso nome, aggiunge l'ora come suffisso */
+  private async uploadNamed(p: Project, folder: string, base: string, ext: string, blob: Blob) {
     try {
-      await this.upload(p, folder, `Rapportino ${r.date}.json`, blob);
+      await this.upload(p, folder, `${base}.${ext}`, blob);
     } catch (e) {
-      // se Trimble Connect non accetta un file con lo stesso nome, si salva con l'ora come suffisso
       if ((e as { status?: number }).status !== 409) throw e;
       const t = new Date().toTimeString().slice(0, 5).replace(":", "");
-      await this.upload(p, folder, `Rapportino ${r.date} ${t}.json`, blob);
+      await this.upload(p, folder, `${base} ${t}.${ext}`, blob);
     }
+  }
+
+  async saveReport(p: Project, r: Report): Promise<void> {
+    const base = (await this.folder(p, await this.root(p), "Rapportini", true))!;
+    const folder = (await this.folder(p, base, "Dati", true))!;
+    await this.uploadNamed(p, folder, `Rapportino ${r.date}`, "json", new Blob([JSON.stringify(r, null, 1)], { type: "application/json" }));
+  }
+
+  async savePdf(p: Project, date: string, blob: Blob): Promise<void> {
+    const folder = (await this.folder(p, await this.root(p), "Rapportini", true))!;
+    await this.uploadNamed(p, folder, `Rapportino ${date}`, "pdf", blob);
   }
 
   async uploadPhoto(p: Project, blob: Blob, name: string): Promise<string> {
@@ -198,6 +220,14 @@ class DemoStore implements Store {
     return id;
   }
   async photoUrl(_p: Project, fileId: string) { return this.photos.get(fileId) ?? ""; }
+  async savePdf(_p: Project, date: string, blob: Blob) {
+    // in demo il PDF si scarica sul dispositivo
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Rapportino ${date}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
 }
 
 export const makeStore = (demo: boolean): Store => (demo ? new DemoStore() : new TrimbleStore());

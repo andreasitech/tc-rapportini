@@ -1,7 +1,7 @@
 import "./style.css";
 import { completeLogin, isDemo, isLoggedIn, login, logout, userName } from "./auth";
 import { CAUSES, WEATHER, doneBefore, emptyReport, today, type Plan, type PlanActivity, type Report } from "./report";
-import { makeStore, type Project } from "./store";
+import { makeStore, photoBlob, type Project } from "./store";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -237,8 +237,8 @@ function renderReport() {
   $("actions").innerHTML = r.status === "bozza"
     ? `<button type="button" class="secondary" id="save">Salva bozza</button><button type="button" class="primary" id="send">Invia</button>`
     : r.status === "inviato"
-    ? `<button type="button" class="secondary" id="reopen">Modifica</button><button type="button" class="primary" id="approve">Approva</button>`
-    : "";
+    ? `<button type="button" class="secondary narrow" id="pdf">PDF</button><button type="button" class="secondary" id="reopen">Modifica</button><button type="button" class="primary" id="approve">Approva</button>`
+    : `<button type="button" class="secondary" id="pdf">Scarica PDF</button>`;
   updateTotals();
   loadPhotoThumbs();
 }
@@ -293,6 +293,7 @@ function onClick(e: Event) {
   if (!report) return;
   const day = t.closest<HTMLElement>("[data-date]");
   if (day) return openDate(day.dataset.date!);
+  if (t.closest("#pdf")) return void downloadPdf();
   if (ro() && !t.closest("#reopen, #approve")) return;
 
   const w = t.closest<HTMLElement>("[data-weather]");
@@ -383,6 +384,36 @@ async function addPhotos(files: FileList) {
   msg(`${list.length} foto caricate. Ricorda di salvare il rapportino.`, "ok");
 }
 
+// ---------- PDF ----------
+async function buildPdf(r: Report): Promise<Blob> {
+  const { reportPdf } = await import("./pdf");
+  const thumbs = new Map(report?.photos.map((p) => [p.fileId, p.thumb]) ?? []);
+  return reportPdf(r, {
+    project: project!.name,
+    plan,
+    before: doneBefore(reports, r.date),
+    photo: async (id) => (await photoBlob(store, project!, id).catch(() => null))
+      ?? (thumbs.get(id) ? await (await fetch(thumbs.get(id)!)).blob() : null),
+  });
+}
+
+async function downloadPdf() {
+  if (!report) return;
+  msg("Preparazione del PDF…");
+  try {
+    const blob = await buildPdf(report);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Rapportino ${report.date}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    msg("PDF pronto.", "ok");
+  } catch (e) {
+    console.error(e);
+    msg(`PDF non riuscito: ${(e as Error).message}`, "error");
+  }
+}
+
 // ---------- salvataggio ----------
 function problems(r: Report): { sec: string; text: string }[] {
   const p: { sec: string; text: string }[] = [];
@@ -422,7 +453,17 @@ async function save(status: Report["status"]) {
     dropDraft();
     renderStrip();
     renderReport();
-    msg(status === "bozza" ? "Bozza salvata nel progetto." : status === "inviato" ? "Rapportino inviato." : "Rapportino approvato.", "ok");
+    if (status === "bozza") { msg("Bozza salvata nel progetto.", "ok"); return; }
+    // all'invio e all'approvazione si salva anche il PDF con le foto
+    msg("Rapportino salvato. Creazione del PDF…");
+    try {
+      const pdf = await buildPdf(report);
+      await store.savePdf(project, r.date, pdf);
+      msg(status === "inviato" ? "Rapportino inviato, PDF salvato nella cartella Rapportini." : "Rapportino approvato, PDF aggiornato.", "ok");
+    } catch (e) {
+      console.error(e);
+      msg(`Rapportino salvato, ma il PDF non è riuscito: ${(e as Error).message}. Puoi riprovare con il pulsante PDF.`, "error");
+    }
   } catch (e) {
     console.error(e);
     msg(`Salvataggio non riuscito: ${(e as Error).message}. La bozza resta sul telefono: riprova quando c'è rete.`, "error");

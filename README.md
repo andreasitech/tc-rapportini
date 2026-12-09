@@ -18,7 +18,8 @@ https://andreasitech.github.io/tc-rapportini/
 
 Nel progetto Trimble Connect scelto:
 
-- `Rapportini/Rapportino AAAA-MM-GG.json`: un file per giorno; per ogni data vale il file più recente
+- `Rapportini/Rapportino AAAA-MM-GG.pdf`: il rapportino impaginato con le foto, creato all'invio e aggiornato all'approvazione
+- `Rapportini/Dati/Rapportino AAAA-MM-GG.json`: i dati, letti dall'app e dalla dashboard di avanzamento; per ogni data vale il file più recente
 - `Rapportini/Foto/AAAA-MM-GG - NN.jpg`
 - il cronoprogramma viene letto dall'ultima versione in `Cronoprogramma/`
 
@@ -45,4 +46,5 @@ Ogni push su `main` viene pubblicato su GitHub Pages. Quando esce una versione n
 | `src/auth.ts` | accesso con Trimble ID (PKCE), rinnovo del token |
 | `src/store.ts` | lettura e scrittura nel progetto Trimble Connect; versione demo nel browser |
 | `src/report.ts` | formato del rapportino, lettura del cronoprogramma, progressivi |
+| `src/pdf.ts` | PDF del rapportino (jsPDF, caricato solo quando serve) |
 | `src/main.ts` | interfaccia |
