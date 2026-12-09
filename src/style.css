@@ -107,3 +107,8 @@ label input, label select { margin-top: 4px; color: var(--text); }
 
 .update-bar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff1d6; color: #6b4600; padding: 8px 12px; font-size: 14px; border-bottom: 1px solid #e2a400; }
 .update-bar button { background: var(--accent); color: #fff; padding: 6px 12px; }
+
+.toast { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); max-width: 616px; margin: 0 auto; background: #1c2b36; color: #fff; padding: 11px 14px; border-radius: 10px; font-size: 14.5px; box-shadow: 0 4px 16px rgba(0,0,0,.18); z-index: 9; }
+.toast.ok { background: var(--ok); }
+.toast.error { background: var(--err); }
+.card.missing { border-color: var(--err); box-shadow: 0 0 0 2px rgba(179,38,30,.25); }

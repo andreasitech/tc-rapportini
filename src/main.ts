@@ -18,10 +18,18 @@ let me = "";
 function show(id: "login" | "projects" | "day") {
   for (const s of ["login", "projects", "day"]) $(`screen-${s}`).hidden = s !== id;
 }
+let toastTimer: number | undefined;
+/** Messaggio in cima alla pagina e, ben visibile, sopra i pulsanti in basso */
 function msg(text: string, kind: "" | "ok" | "error" = "") {
   const m = $("msg");
   m.textContent = text;
   m.className = `msg ${kind}`;
+  const t = $("toast");
+  clearTimeout(toastTimer);
+  t.textContent = text;
+  t.className = `toast ${kind}`;
+  t.hidden = !text;
+  if (text && !text.endsWith("…")) toastTimer = window.setTimeout(() => (t.hidden = true), kind === "error" ? 9000 : 4000);
 }
 
 // ---------- bozza locale: nulla si perde se il telefono si spegne ----------
@@ -129,8 +137,8 @@ const dis = () => (ro() ? " disabled" : "");
 const companies = () => [...new Set(reports.flatMap((r) => r.crews.map((c) => c.company)).filter(Boolean))];
 const machines = () => [...new Set(reports.flatMap((r) => r.equipment.map((m) => m.name)).filter(Boolean))];
 
-function section(title: string, body: string, extra = "") {
-  return `<section class="card"><h2>${title}${extra}</h2>${body}</section>`;
+function section(title: string, body: string, extra = "", id = "") {
+  return `<section class="card"${id ? ` data-sec="${id}"` : ""}><h2>${title}${extra}</h2>${body}</section>`;
 }
 
 function renderReport() {
@@ -145,7 +153,7 @@ function renderReport() {
        <label>Min °C <input type="number" inputmode="decimal" data-bind="weather.tMin" data-type="number" value="${r.weather.tMin ?? ""}"${dis()} /></label>
        <label>Max °C <input type="number" inputmode="decimal" data-bind="weather.tMax" data-type="number" value="${r.weather.tMax ?? ""}"${dis()} /></label>
      </div>
-     <label class="switch"><input type="checkbox" data-bind="weather.workable" data-type="bool" ${r.weather.workable ? "checked" : ""}${dis()} /> Giornata lavorabile</label>`);
+     <label class="switch"><input type="checkbox" data-bind="weather.workable" data-type="bool" ${r.weather.workable ? "checked" : ""}${dis()} /> Giornata lavorabile</label>`, "", "weather");
 
   const crews = section("Maestranze",
     `${r.crews.map((c, i) => `
@@ -159,7 +167,7 @@ function renderReport() {
       </div>`).join("")}
      ${ro() ? "" : `<button type="button" class="secondary block" data-add="crews">+ Impresa</button>`}
      <datalist id="dl-companies">${companies().map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`,
-    `<span class="total" id="crew-total"></span>`);
+    `<span class="total" id="crew-total"></span>`, "crews");
 
   const equip = section("Mezzi",
     `${r.equipment.map((m, i) => `
@@ -195,7 +203,7 @@ function renderReport() {
         <input placeholder="Note (facoltative)" data-bind="works.${i}.note" value="${esc(w.note)}"${dis()} />
       </div>`;
     }).join("")}
-     ${ro() ? "" : `<button type="button" class="secondary block" id="add-work">+ Lavorazione</button>`}`);
+     ${ro() ? "" : `<button type="button" class="secondary block" id="add-work">+ Lavorazione</button>`}`, "", "works");
 
   const issues = section("Problemi e sospensioni",
     `${r.issues.map((x, i) => `
@@ -376,11 +384,11 @@ async function addPhotos(files: FileList) {
 }
 
 // ---------- salvataggio ----------
-function problems(r: Report): string[] {
-  const p: string[] = [];
-  if (!r.weather.condition) p.push("meteo");
-  if (!r.crews.some((c) => c.company && c.people > 0)) p.push("almeno un'impresa con persone");
-  if (r.works.some((w) => !w.label)) p.push("descrizione delle lavorazioni fuori programma");
+function problems(r: Report): { sec: string; text: string }[] {
+  const p: { sec: string; text: string }[] = [];
+  if (!r.weather.condition) p.push({ sec: "weather", text: "il meteo" });
+  if (!r.crews.some((c) => c.company && c.people > 0)) p.push({ sec: "crews", text: "almeno un'impresa con nome e persone" });
+  if (r.works.some((w) => !w.label)) p.push({ sec: "works", text: "la descrizione delle lavorazioni fuori programma" });
   return p;
 }
 
@@ -389,7 +397,13 @@ async function save(status: Report["status"]) {
   const r: Report = structuredClone(report);
   if (status === "inviato") {
     const missing = problems(r);
-    if (missing.length) { msg(`Prima di inviare completa: ${missing.join(", ")}.`, "error"); return; }
+    document.querySelectorAll(".card.missing").forEach((c) => c.classList.remove("missing"));
+    if (missing.length) {
+      for (const m of missing) document.querySelector(`[data-sec="${m.sec}"]`)?.classList.add("missing");
+      document.querySelector(`[data-sec="${missing[0].sec}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      msg(`Per inviare manca ${missing.map((m) => m.text).join(" e ")}.`, "error");
+      return;
+    }
     r.sentAt = new Date().toISOString();
   }
   if (status === "approvato") { r.approvedBy = me; r.approvedAt = new Date().toISOString(); }
