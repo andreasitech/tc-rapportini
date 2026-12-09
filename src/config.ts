@@ -1,8 +1,8 @@
 // Configurazione dell'app registrata nella Trimble Developer Console (tipo End-User App).
 // Il Client ID non è un segreto: con il flusso PKCE il client secret non serve e non va mai messo qui.
 
-/** Client ID dell'app "Rapportini di cantiere". Vuoto = modalità demo con dati di esempio. */
-export const CLIENT_ID = "";
+/** Client ID dell'app "Rapportini di cantiere". Vuoto, oppure ?demo nell'indirizzo = modalità demo con dati di esempio. */
+export const CLIENT_ID = "ac80dc68-5a65-4724-95f4-d048ed039325";
 
 /** Scope richiesti a Trimble ID: openid + lo scope dell'app indicato nella Developer Console */
 export const SCOPE = "openid";

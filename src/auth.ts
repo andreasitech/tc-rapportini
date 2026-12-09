@@ -23,7 +23,15 @@ function write(t: Tokens | null) {
   try { t ? localStorage.setItem(KEY, JSON.stringify(t)) : localStorage.removeItem(KEY); } catch { /* ignora */ }
 }
 
-export const isDemo = () => !CLIENT_ID;
+// ?demo nell'indirizzo apre la modalità demo (ricordata per la sessione); ?demo=0 la chiude
+const demoParam = new URL(location.href).searchParams.get("demo");
+if (demoParam !== null) {
+  try { demoParam === "0" ? sessionStorage.removeItem("tc-rapportini-demo-mode") : sessionStorage.setItem("tc-rapportini-demo-mode", "1"); } catch { /* ignora */ }
+}
+export const isDemo = () => {
+  if (!CLIENT_ID) return true;
+  try { return sessionStorage.getItem("tc-rapportini-demo-mode") === "1"; } catch { return false; }
+};
 export const isLoggedIn = () => isDemo() || !!read()?.access;
 
 /** Porta l'utente alla pagina di accesso di Trimble ID */
