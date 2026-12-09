@@ -26,7 +26,7 @@ Finché un rapportino non è salvato nel progetto, la bozza resta nel telefono: 
 
 ## Accesso
 
-Trimble ID con Authorization Code + PKCE, senza client secret. Configurazione in `src/config.ts`: `CLIENT_ID` dell'app *End-User App* registrata nella Trimble Developer Console, con redirect URI `https://andreasitech.github.io/tc-rapportini/`. Con `CLIENT_ID` vuoto, oppure aprendo l'indirizzo con `?demo`, l'app funziona in **modalità demo** con dati salvati nel browser (`?demo=0` per uscire).
+Trimble ID con Authorization Code + PKCE, senza client secret. Configurazione in `src/config.ts`: scope `openid Rapportini` (se rifiutato, `openid <Client ID>-Rapportini`), `CLIENT_ID` dell'app *End-User App* registrata nella Trimble Developer Console, con redirect URI `https://andreasitech.github.io/tc-rapportini/`. Con `CLIENT_ID` vuoto, oppure aprendo l'indirizzo con `?demo`, l'app funziona in **modalità demo** con dati salvati nel browser (`?demo=0` per uscire).
 
 ## Sviluppo
 

@@ -5,18 +5,27 @@
 export const CLIENT_ID = "ac80dc68-5a65-4724-95f4-d048ed039325";
 
 /**
- * Scope dell'app nella Developer Console (il suo "Application Name"), aggiunto a openid.
- * Per le prove si può indicare nell'indirizzo: ?scope=NOME (viene ricordato nel telefono).
+ * Scope dell'app: il suo nome nella Developer Console, aggiunto a openid.
+ * La documentazione Trimble lo indica a volte come "Nome", a volte come "<Client ID>-Nome":
+ * si prova il primo e, se Trimble ID lo rifiuta, il secondo. Quello che funziona viene ricordato.
+ * Per le prove si può forzare dall'indirizzo: ?scope=NOME
  */
-const APP_SCOPE = "";
+export const APP_NAME = "Rapportini";
+export const scopeCandidates = () => [APP_NAME, `${CLIENT_ID}-${APP_NAME}`];
 
-export function scope(): string {
+const SCOPE_KEY = "tc-rapportini-scope";
+
+export function appScope(): string {
   const fromUrl = new URL(location.href).searchParams.get("scope");
-  if (fromUrl) { try { localStorage.setItem("tc-rapportini-scope", fromUrl); } catch { /* ignora */ } }
-  let s = fromUrl ?? APP_SCOPE;
-  if (!s) { try { s = localStorage.getItem("tc-rapportini-scope") ?? ""; } catch { /* ignora */ } }
-  return `openid ${s || CLIENT_ID}`.trim();
+  if (fromUrl) { try { localStorage.setItem(SCOPE_KEY, fromUrl); } catch { /* ignora */ } return fromUrl; }
+  try { return localStorage.getItem(SCOPE_KEY) || scopeCandidates()[0]; } catch { return scopeCandidates()[0]; }
 }
+
+export function setAppScope(s: string) {
+  try { localStorage.setItem(SCOPE_KEY, s); } catch { /* ignora */ }
+}
+
+export const scope = () => `openid ${appScope()}`;
 
 export const AUTH_BASE = "https://id.trimble.com/oauth";
 

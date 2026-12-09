@@ -1,6 +1,6 @@
 // Accesso con Trimble ID: Authorization Code con PKCE, senza client secret.
 // I token restano nel telefono (localStorage); il refresh token si rinnova a ogni uso (serial PKCE).
-import { AUTH_BASE, CLIENT_ID, redirectUri, scope } from "./config";
+import { AUTH_BASE, CLIENT_ID, appScope, redirectUri, scope, scopeCandidates, setAppScope } from "./config";
 
 interface Tokens {
   access: string;
@@ -70,7 +70,22 @@ export async function completeLogin(): Promise<boolean> {
   const err = url.searchParams.get("error");
   if (!code && !err) return false;
   history.replaceState(null, "", redirectUri());
-  if (err) throw new Error(`Trimble ID: ${url.searchParams.get("error_description") ?? err} (scope usato: "${scope()}")`);
+  if (err) {
+    const desc = url.searchParams.get("error_description") ?? err;
+    // scope rifiutato: si prova la forma alternativa, una volta sola
+    const tried = appScope();
+    const next = scopeCandidates().find((c) => c !== tried);
+    const retried = sessionStorage.getItem("tc-rapportini-scope-retry");
+    if (/scope/i.test(`${err} ${desc}`) && next && !retried) {
+      sessionStorage.setItem("tc-rapportini-scope-retry", "1");
+      setAppScope(next);
+      await login();
+      return true;
+    }
+    sessionStorage.removeItem("tc-rapportini-scope-retry");
+    throw new Error(`Trimble ID: ${desc} (scope usato: "${scope()}")`);
+  }
+  sessionStorage.removeItem("tc-rapportini-scope-retry");
   const saved = JSON.parse(sessionStorage.getItem(PKCE_KEY) ?? "null") as { verifier: string; state: string } | null;
   sessionStorage.removeItem(PKCE_KEY);
   if (!saved || saved.state !== url.searchParams.get("state")) throw new Error("risposta di accesso non valida: riprova");
