@@ -5,15 +5,15 @@
 export const CLIENT_ID = "ac80dc68-5a65-4724-95f4-d048ed039325";
 
 /**
- * Scope dell'app: il suo nome nella Developer Console, aggiunto a openid.
- * La documentazione Trimble lo indica a volte come "Nome", a volte come "<Client ID>-Nome":
- * si prova il primo e, se Trimble ID lo rifiuta, il secondo. Quello che funziona viene ricordato.
- * Per le prove si può forzare dall'indirizzo: ?scope=NOME
+ * Scope richiesto oltre a openid. Le app della Developer Console abbonate al prodotto
+ * Trimble Connect usano lo scope del prodotto ("connect"); le integrazioni registrate
+ * alla vecchia maniera usano il nome dell'app ("Rapportini" non è riconosciuto da Trimble ID).
+ * Per le prove si può forzare dall'indirizzo: ?scope=VALORE (viene ricordato nel telefono).
  */
 export const APP_NAME = "Rapportini";
-export const scopeCandidates = () => [APP_NAME, `${CLIENT_ID}-${APP_NAME}`];
+export const scopeCandidates = () => ["connect", `${CLIENT_ID}-${APP_NAME}`];
 
-const SCOPE_KEY = "tc-rapportini-scope";
+const SCOPE_KEY = "tc-rapportini-scope-v2";
 
 export function appScope(): string {
   const fromUrl = new URL(location.href).searchParams.get("scope");
