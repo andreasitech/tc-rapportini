@@ -1,6 +1,6 @@
 // Accesso con Trimble ID: Authorization Code con PKCE, senza client secret.
 // I token restano nel telefono (localStorage); il refresh token si rinnova a ogni uso (serial PKCE).
-import { AUTH_BASE, CLIENT_ID, SCOPE, redirectUri } from "./config";
+import { AUTH_BASE, CLIENT_ID, redirectUri, scope } from "./config";
 
 interface Tokens {
   access: string;
@@ -41,7 +41,7 @@ export async function login() {
   const state = random(16);
   sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state }));
   const q = new URLSearchParams({
-    response_type: "code", client_id: CLIENT_ID, redirect_uri: redirectUri(), scope: SCOPE,
+    response_type: "code", client_id: CLIENT_ID, redirect_uri: redirectUri(), scope: scope(),
     state, code_challenge: challenge, code_challenge_method: "S256",
   });
   location.assign(`${AUTH_BASE}/authorize?${q}`);
@@ -70,7 +70,7 @@ export async function completeLogin(): Promise<boolean> {
   const err = url.searchParams.get("error");
   if (!code && !err) return false;
   history.replaceState(null, "", redirectUri());
-  if (err) throw new Error(`accesso annullato: ${url.searchParams.get("error_description") ?? err}`);
+  if (err) throw new Error(`Trimble ID: ${url.searchParams.get("error_description") ?? err} (scope usato: "${scope()}")`);
   const saved = JSON.parse(sessionStorage.getItem(PKCE_KEY) ?? "null") as { verifier: string; state: string } | null;
   sessionStorage.removeItem(PKCE_KEY);
   if (!saved || saved.state !== url.searchParams.get("state")) throw new Error("risposta di accesso non valida: riprova");
