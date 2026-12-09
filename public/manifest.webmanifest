@@ -1,0 +1,16 @@
+{
+  "name": "Rapportini di cantiere",
+  "short_name": "Rapportini",
+  "description": "Rapportini giornalieri di cantiere salvati nel progetto Trimble Connect",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f8",
+  "theme_color": "#0063a3",
+  "lang": "it",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

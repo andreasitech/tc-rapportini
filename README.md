@@ -1,0 +1,48 @@
+# Rapportini di cantiere
+
+App web per smartphone con cui il capocantiere (o un delegato) compila il rapportino giornaliero. I dati vengono salvati nel progetto Trimble Connect. Si può aggiungere alla schermata Home come un'app.
+
+https://andreasitech.github.io/tc-rapportini/
+
+## Cosa contiene un rapportino
+
+- meteo (condizione, temperature, giornata lavorabile)
+- maestranze per impresa (persone, ore), precompilate dal giorno precedente
+- mezzi con le ore
+- lavorazioni eseguite, scelte dal cronoprogramma salvato con l'estensione *Cronoprogramma dal modello*: quantità fatta oggi oppure avanzamento totale in %, con il progressivo rispetto alla quantità prevista; ammesse lavorazioni fuori programma
+- problemi e sospensioni con causa e ore perse
+- note e foto (ridotte sul telefono a 1600 px prima del caricamento)
+- stato: bozza → inviato → approvato (un rapportino approvato non si modifica più)
+
+## Dove finiscono i dati
+
+Nel progetto Trimble Connect scelto:
+
+- `Rapportini/Rapportino AAAA-MM-GG.json`: un file per giorno; per ogni data vale il file più recente
+- `Rapportini/Foto/AAAA-MM-GG - NN.jpg`
+- il cronoprogramma viene letto dall'ultima versione in `Cronoprogramma/`
+
+Finché un rapportino non è salvato nel progetto, la bozza resta nel telefono: niente si perde senza rete.
+
+## Accesso
+
+Trimble ID con Authorization Code + PKCE, senza client secret. Configurazione in `src/config.ts`: `CLIENT_ID` dell'app *End-User App* registrata nella Trimble Developer Console, con redirect URI `https://andreasitech.github.io/tc-rapportini/`. Con `CLIENT_ID` vuoto l'app funziona in **modalità demo** con dati salvati nel browser.
+
+## Sviluppo
+
+```bash
+npm install
+npm run dev      # http://localhost:5175
+npm run build
+```
+
+Ogni push su `main` viene pubblicato su GitHub Pages. Quando esce una versione nuova, l'app mostra la barra «Nuova versione disponibile».
+
+## Struttura
+
+| File | Cosa fa |
+|---|---|
+| `src/auth.ts` | accesso con Trimble ID (PKCE), rinnovo del token |
+| `src/store.ts` | lettura e scrittura nel progetto Trimble Connect; versione demo nel browser |
+| `src/report.ts` | formato del rapportino, lettura del cronoprogramma, progressivi |
+| `src/main.ts` | interfaccia |

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0063a3" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Rapportini" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>Rapportini di cantiere</title>
+  </head>
+  <body>
+    <div id="update-bar" class="update-bar" hidden>
+      Nuova versione disponibile <button id="update-now" type="button">Aggiorna</button>
+    </div>
+
+    <!-- accesso -->
+    <main id="screen-login" class="screen center" hidden>
+      <img src="./icon.svg" alt="" class="logo" />
+      <h1>Rapportini di cantiere</h1>
+      <p class="muted">Il rapportino giornaliero, salvato nel progetto Trimble Connect.</p>
+      <button id="login" type="button" class="primary big">Accedi con Trimble ID</button>
+      <p id="login-error" class="error"></p>
+    </main>
+
+    <!-- scelta del progetto -->
+    <main id="screen-projects" class="screen" hidden>
+      <header class="bar"><h1>Scegli il cantiere</h1><button id="logout" type="button" class="ghost">Esci</button></header>
+      <input id="project-search" type="search" placeholder="Cerca progetto…" class="search" />
+      <ul id="project-list" class="list"></ul>
+    </main>
+
+    <!-- rapportino del giorno -->
+    <main id="screen-day" class="screen" hidden>
+      <header class="bar">
+        <button id="change-project" type="button" class="ghost project-name" title="Cambia cantiere"></button>
+        <span id="status-badge" class="badge"></span>
+      </header>
+      <nav class="date-nav">
+        <button id="prev-day" type="button" class="ghost" aria-label="Giorno precedente">‹</button>
+        <input id="date" type="date" />
+        <button id="next-day" type="button" class="ghost" aria-label="Giorno successivo">›</button>
+      </nav>
+      <div id="days-strip" class="days-strip"></div>
+      <p id="msg" class="msg"></p>
+      <div id="report"></div>
+      <footer class="actions" id="actions"></footer>
+    </main>
+
+    <!-- scelta di una lavorazione -->
+    <div id="picker" class="sheet" hidden>
+      <div class="sheet-body">
+        <header class="bar"><h2>Aggiungi lavorazione</h2><button id="picker-close" type="button" class="ghost">Chiudi</button></header>
+        <input id="picker-search" type="search" placeholder="Cerca (es. solai piano 2)…" class="search" />
+        <div id="picker-list"></div>
+        <button id="picker-free" type="button" class="secondary block">Lavorazione fuori programma</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
