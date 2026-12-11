@@ -2,6 +2,9 @@ import "./style.css";
 import { completeLogin, isDemo, isLoggedIn, login, logout, userName } from "./auth";
 import { CAUSES, WEATHER, doneBefore, emptyReport, today, type Plan, type PlanActivity, type Report } from "./report";
 import { makeStore, photoBlob, type Project } from "./store";
+import { smConfigured, smLoggedIn, smLoginRedirect } from "./sm/auth";
+import { deviceKind, deviceLabel, projectStatus } from "./sm/api";
+import { demoStatus } from "./sm/demo";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -81,7 +84,10 @@ async function openProject(p: Project) {
   try {
     [plan, reports] = await Promise.all([store.plan(p).catch((e) => { console.warn(e); return null; }), store.reports(p)]);
     msg(plan ? "" : "Nessun cronoprogramma salvato nel progetto: puoi comunque registrare lavorazioni fuori programma.");
-    openDate($<HTMLInputElement>("date").value || today());
+    let pending: string | null = null;
+    try { pending = sessionStorage.getItem("tc-rapportini-wm-pending"); sessionStorage.removeItem("tc-rapportini-wm-pending"); } catch { /* ignora */ }
+    openDate(pending || $<HTMLInputElement>("date").value || today());
+    if (pending && smLoggedIn()) void importFromWorksManager();
   } catch (e) {
     msg(`Errore: ${(e as Error).message}`, "error");
   }
@@ -171,12 +177,15 @@ function renderReport() {
 
   const equip = section("Mezzi",
     `${r.equipment.map((m, i) => `
-      <div class="row3">
-        <input list="dl-machines" placeholder="Mezzo (es. gru, autobetoniera)" data-bind="equipment.${i}.name" value="${esc(m.name)}"${dis()} />
-        <label>Ore <input type="number" inputmode="decimal" min="0" step="0.5" data-bind="equipment.${i}.hours" data-type="number" value="${m.hours}"${dis()} /></label>
-        ${ro() ? "" : `<button type="button" class="ghost del" data-del="equipment.${i}" aria-label="Rimuovi">✕</button>`}
+      <div class="line">
+        ${m.wm ? `<p class="small wm-tag">WorksManager · ${esc(m.wm.kind)}${m.wm.lastReportedAt ? ` · ultima trasmissione ${new Date(m.wm.lastReportedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}</p>` : ""}
+        <div class="row3">
+          <input list="dl-machines" placeholder="Mezzo (es. gru, autobetoniera)" data-bind="equipment.${i}.name" value="${esc(m.name)}"${dis()} />
+          <label>Ore <input type="number" inputmode="decimal" min="0" step="0.5" data-bind="equipment.${i}.hours" data-type="number" value="${m.hours ?? ""}" placeholder="${m.wm ? "da inserire" : ""}"${dis()} /></label>
+          ${ro() ? "" : `<button type="button" class="ghost del" data-del="equipment.${i}" aria-label="Rimuovi">✕</button>`}
+        </div>
       </div>`).join("")}
-     ${ro() ? "" : `<button type="button" class="secondary block" data-add="equipment">+ Mezzo</button>`}
+     ${ro() ? "" : `<div class="row2 eq-actions"><button type="button" class="secondary" data-add="equipment">+ Mezzo</button><button type="button" class="secondary" id="wm-import" title="Aggiunge le macchine WorksManager che hanno trasmesso in questa data">Da WorksManager</button></div>`}
      <datalist id="dl-machines">${machines().map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`);
 
   const before = doneBefore(reports, r.date);
@@ -313,6 +322,7 @@ function onClick(e: Event) {
     return renderReport();
   }
   if (t.closest("#add-work")) return openPicker();
+  if (t.closest("#wm-import")) return void importFromWorksManager();
   if (t.closest("#save")) return save("bozza");
   if (t.closest("#send")) return save("inviato");
   if (t.closest("#reopen")) { report.status = "bozza"; return renderReport(); }
@@ -382,6 +392,53 @@ async function addPhotos(files: FileList) {
     }
   }
   msg(`${list.length} foto caricate. Ricorda di salvare il rapportino.`, "ok");
+}
+
+// ---------- mezzi da WorksManager ----------
+const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+async function importFromWorksManager() {
+  if (!report || !project) return;
+  if (!store.demo && !smConfigured()) { msg("Il collegamento a WorksManager non è ancora configurato (serve l'accesso alla beta dell'API).", "error"); return; }
+  if (!store.demo && !smLoggedIn()) {
+    keepDraft();
+    msg("Accesso a WorksManager…");
+    // al ritorno dall'accesso l'importazione riparte da sola
+    try { sessionStorage.setItem("tc-rapportini-wm-pending", report.date); } catch { /* ignora */ }
+    await smLoginRedirect();
+    return;
+  }
+  msg("Lettura delle macchine da WorksManager…");
+  try {
+    const link = await store.wmLink(project);
+    if (!link) { msg("Questo cantiere non è collegato a un progetto WorksManager: collegalo dall'estensione «Macchine» in Trimble Connect.", "error"); return; }
+    const st = store.demo ? demoStatus() : await projectStatus(link.wmProjectId);
+    // l'API dà solo l'ultima trasmissione: si prendono i dispositivi che hanno trasmesso nel giorno del rapportino
+    const day = report.date;
+    const seen = st.filter((s) => s.coords?.lastReportedAt && localDay(s.coords.lastReportedAt) === day);
+    const have = new Set(report.equipment.map((m) => m.wm?.deviceId ?? m.name.toLowerCase()));
+    const added = seen.filter((s) => !have.has(s.device.id) && !have.has(deviceLabel(s.device).toLowerCase()));
+    for (const s of added) {
+      report.equipment.push({ name: deviceLabel(s.device), hours: null, wm: { deviceId: s.device.id, kind: deviceKind(s.device), lastReportedAt: s.coords?.lastReportedAt ?? null } });
+    }
+    keepDraft();
+    renderReport();
+    const past = day !== today();
+    msg(added.length
+      ? `${added.length} ${added.length === 1 ? "mezzo aggiunto" : "mezzi aggiunti"} da «${link.wmProjectName}». Inserisci le ore: WorksManager non le fornisce.`
+      : seen.length ? "Le macchine che hanno trasmesso in questa data sono già nell'elenco."
+      : past ? "Nessuna macchina risulta in questa data: WorksManager dà solo l'ultima trasmissione, quindi per i giorni passati vengono trovate solo le macchine ferme da allora."
+      : "Nessuna macchina del progetto ha trasmesso oggi.", added.length ? "ok" : "");
+  } catch (e) {
+    console.error(e);
+    if ((e as { needsLogin?: boolean }).needsLogin) {
+      keepDraft();
+      try { sessionStorage.setItem("tc-rapportini-wm-pending", report.date); } catch { /* ignora */ }
+      await smLoginRedirect();
+      return;
+    }
+    msg(`WorksManager: ${(e as Error).message}`, "error");
+  }
 }
 
 // ---------- PDF ----------

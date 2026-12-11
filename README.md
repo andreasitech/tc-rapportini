@@ -8,7 +8,7 @@ https://andreasitech.github.io/tc-rapportini/
 
 - meteo (condizione, temperature, giornata lavorabile)
 - maestranze per impresa (persone, ore), precompilate dal giorno precedente
-- mezzi con le ore
+- mezzi con le ore; con **Da WorksManager** si aggiungono le macchine del progetto WorksManager collegato (estensione *Macchine*) che hanno trasmesso nel giorno del rapportino (l'API dà solo l'ultima trasmissione e non le ore, che restano da inserire)
 - lavorazioni eseguite, scelte dal cronoprogramma salvato con l'estensione *Cronoprogramma dal modello*: quantità fatta oggi oppure avanzamento totale in %, con il progressivo rispetto alla quantità prevista; ammesse lavorazioni fuori programma
 - problemi e sospensioni con causa e ore perse
 - note e foto (ridotte sul telefono a 1600 px prima del caricamento)

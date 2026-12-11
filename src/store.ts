@@ -16,6 +16,8 @@ export interface Store {
   photoUrl(p: Project, fileId: string): Promise<string>;
   /** Salva il PDF del rapportino nella cartella Rapportini */
   savePdf(p: Project, date: string, blob: Blob): Promise<void>;
+  /** Progetto WorksManager collegato al cantiere (salvato dall'estensione Macchine in "Macchine/") */
+  wmLink(p: Project): Promise<{ wmProjectId: string; wmProjectName: string } | null>;
 }
 
 /** Contenuto di una foto già caricata, per inserirla nel PDF */
@@ -158,6 +160,16 @@ class TrimbleStore implements Store {
     await this.uploadNamed(p, folder, `Rapportino ${r.date}`, "json", new Blob([JSON.stringify(r, null, 1)], { type: "application/json" }));
   }
 
+  async wmLink(p: Project) {
+    const folder = await this.folder(p, await this.root(p), "Macchine", false);
+    if (!folder) return null;
+    const files = (await this.items(p, folder)).filter((i) => i.type === "FILE" && i.name.startsWith("Collegamento WorksManager"))
+      .sort((a, b) => fileDate(b) - fileDate(a));
+    if (!files.length) return null;
+    const d = (await this.download(p, files[0].id)) as { app?: string; wmProjectId?: string; wmProjectName?: string };
+    return d?.app === "tc-macchine" && d.wmProjectId ? { wmProjectId: d.wmProjectId, wmProjectName: d.wmProjectName ?? "" } : null;
+  }
+
   async savePdf(p: Project, date: string, blob: Blob): Promise<void> {
     const folder = (await this.folder(p, await this.root(p), "Rapportini", true))!;
     await this.uploadNamed(p, folder, `Rapportino ${date}`, "pdf", blob);
@@ -220,6 +232,7 @@ class DemoStore implements Store {
     return id;
   }
   async photoUrl(_p: Project, fileId: string) { return this.photos.get(fileId) ?? ""; }
+  async wmLink() { return { wmProjectId: "demo", wmProjectName: "Lottizzazione Via Roma (demo)" }; }
   async savePdf(_p: Project, date: string, blob: Blob) {
     // in demo il PDF si scarica sul dispositivo
     const a = document.createElement("a");

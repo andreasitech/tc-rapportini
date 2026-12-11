@@ -79,7 +79,7 @@ export async function reportPdf(r: Report, ctx: PdfContext): Promise<Blob> {
 
   if (r.equipment.length) {
     title("Mezzi");
-    table(["Mezzo", "Ore"], r.equipment.map((m) => [m.name || "-", n(m.hours)]), { 0: "auto", 1: 24 }, { 1: "right" });
+    table(["Mezzo", "Origine", "Ore"], r.equipment.map((m) => [m.name || "-", m.wm ? `WorksManager - ${m.wm.kind}` : "", m.hours != null ? n(m.hours) : "-"]), { 0: "auto", 1: 60, 2: 20 }, { 2: "right" });
   }
 
   // lavorazioni

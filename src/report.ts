@@ -3,7 +3,12 @@
 export type Status = "bozza" | "inviato" | "approvato";
 
 export interface CrewRow { company: string; people: number; hours: number; note: string }
-export interface EquipRow { name: string; hours: number }
+export interface EquipRow {
+  name: string;
+  hours: number | null;
+  /** presente se il mezzo è stato importato da WorksManager */
+  wm?: { deviceId: string; kind: string; lastReportedAt: string | null };
+}
 export interface WorkRow {
   activityId: string; // id dell'attività del cronoprogramma ("" = lavorazione fuori programma)
   label: string;

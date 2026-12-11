@@ -113,3 +113,6 @@ label input, label select { margin-top: 4px; color: var(--text); }
 .toast.error { background: var(--err); }
 .card.missing { border-color: var(--err); box-shadow: 0 0 0 2px rgba(179,38,30,.25); }
 .actions button.narrow { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
+.eq-actions { margin-top: 8px; }
+.eq-actions button { width: 100%; }
+.wm-tag { margin: 0; color: var(--accent); font-weight: 600; }
