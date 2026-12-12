@@ -18,7 +18,9 @@ export function demoStatus(): DeviceStatus[] {
   };
   const DES: Record<string, string> = { "Piano di posa fondazioni": "des-1", "Scavo vasca": "des-2", "Rilevato strada interna": "des-3" };
   const d = (id: string, name: string, app: string, machine: string | null, dLat: number, dLon: number, minAgo: number | null, design: [string, number][]): DeviceStatus => ({
-    device: { id: `trn::profilex:eu-west-1:device:${id}`, name: MACHINES[id] ? `EC520-${id.toUpperCase()}` : name, appName: app, appVersion: "2026.10", associatedMachineId: machine },
+    device: { id: `trn::profilex:eu-west-1:device:${id}`, name: MACHINES[id] ? `EC520-${id.toUpperCase()}` : name, appName: app, appVersion: "2026.10", associatedMachineId: machine,
+      ...(machine ? { internalTemp: 41, totalAppTime: 820, totalAutomaticsTime: 590, connectedDevices: [{ name: "IMU", location: "braccio" }, { name: "IMU", location: "benna" }] }
+        : { batteryPercent: 64, internalTemp: 29 }) },
     machine: MACHINES[id] ? { ...MACHINES[id], raw: null } : null,
     coords: minAgo === null ? null : { deviceId: id, lat: base.lat + dLat, lon: base.lon + dLon, ellipsoidalHeight: 168.4 + dLat * 100, correctionSource: "NTRIP", antennaType: "SPS986", radioIntegrity: 92 + Math.round(dLat * 1000) % 8, lastReportedAt: ago(minAgo) },
     designs: design.map(([n, v]) => ({ id: DES[n] ?? n, name: n, version: v })),

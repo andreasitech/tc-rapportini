@@ -19,6 +19,16 @@ export interface SmDevice {
   appVersion?: string;
   osName?: string;
   operatorName?: string;
+  osVersion?: string | null;
+  batteryPercent?: number | null;
+  powerSource?: string | null;
+  internalTemp?: number | null;
+  freeSpace?: number | null;
+  totalRunTime?: number | null;
+  totalAppTime?: number | null;
+  totalAutomaticsTime?: number | null;
+  licenseCodes?: string | null;
+  connectedDevices?: { name?: string | null; serialNumber?: string | null; model?: string | null; location?: string | null }[] | null;
   associatedMachineId?: string | null;
   /** link della risorsa: self, machine, designs, coordinates (forma { rel: { rel, href } }) */
   links?: Record<string, { rel?: string; href?: string; title?: string }> | { rel?: string; href?: string }[];
