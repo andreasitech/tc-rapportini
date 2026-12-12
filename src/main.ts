@@ -5,6 +5,7 @@ import { makeStore, photoBlob, type Project } from "./store";
 import { smConfigured, smLoggedIn, smLoginRedirect } from "./sm/auth";
 import { deviceKind, deviceLabel, projectStatus } from "./sm/api";
 import { demoStatus } from "./sm/demo";
+import { PENDING_MACHINES, openMachines } from "./machines";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -18,8 +19,9 @@ let report: Report | null = null;
 let me = "";
 
 // ---------- schermate ----------
-function show(id: "login" | "projects" | "day") {
-  for (const s of ["login", "projects", "day"]) $(`screen-${s}`).hidden = s !== id;
+function show(id: "login" | "projects" | "day" | "machines") {
+  for (const s of ["login", "projects", "day", "machines"]) $(`screen-${s}`).hidden = s !== id;
+  window.scrollTo(0, 0);
 }
 let toastTimer: number | undefined;
 /** Messaggio in cima alla pagina e, ben visibile, sopra i pulsanti in basso */
@@ -88,6 +90,9 @@ async function openProject(p: Project) {
     try { pending = sessionStorage.getItem("tc-rapportini-wm-pending"); sessionStorage.removeItem("tc-rapportini-wm-pending"); } catch { /* ignora */ }
     openDate(pending || $<HTMLInputElement>("date").value || today());
     if (pending && smLoggedIn()) void importFromWorksManager();
+    let machinesPending = false;
+    try { machinesPending = sessionStorage.getItem(PENDING_MACHINES) === "1"; sessionStorage.removeItem(PENDING_MACHINES); } catch { /* ignora */ }
+    if (machinesPending) { show("machines"); void openMachines(store, p); }
   } catch (e) {
     msg(`Errore: ${(e as Error).message}`, "error");
   }
@@ -554,6 +559,8 @@ async function start() {
   $("login").onclick = () => login();
   $("logout").onclick = () => logout();
   $("change-project").onclick = () => openProjects();
+  $("open-machines").onclick = () => { if (project) { keepDraft(); show("machines"); void openMachines(store, project); } };
+  $("m-back").onclick = () => { show("day"); renderReport(); };
   $("prev-day").onclick = () => shiftDate(-1);
   $("next-day").onclick = () => shiftDate(1);
   $<HTMLInputElement>("date").onchange = (e) => { const v = (e.target as HTMLInputElement).value; if (v) openDate(v); };

@@ -14,6 +14,10 @@ https://andreasitech.github.io/tc-rapportini/
 - note e foto (ridotte sul telefono a 1600 px prima del caricamento)
 - stato: bozza → inviato → approvato (un rapportino approvato non si modifica più)
 
+## Schermata Macchine
+
+Dal pulsante **🚜 Macchine** in alto: le macchine WorksManager del cantiere (stesso progetto collegato con l'estensione *Macchine* in Trimble Connect). Mostra macchine attive oggi, dispositivi senza segnale da più di un giorno, **design caricati in versioni diverse** (con le macchine sulla versione vecchia), mappa con l'ultima posizione e l'elenco dei dispositivi. Si aggiorna ogni 2 minuti mentre è aperta. La libreria della mappa (Leaflet) si carica solo qui.
+
 ## Dove finiscono i dati
 
 Nel progetto Trimble Connect scelto:
@@ -46,5 +50,6 @@ Ogni push su `main` viene pubblicato su GitHub Pages. Quando esce una versione n
 | `src/auth.ts` | accesso con Trimble ID (PKCE), rinnovo del token |
 | `src/store.ts` | lettura e scrittura nel progetto Trimble Connect; versione demo nel browser |
 | `src/report.ts` | formato del rapportino, lettura del cronoprogramma, progressivi |
+| `src/machines.ts`, `src/sm/` | schermata Macchine e accesso all'API WorksManager (Civil Site Management) |
 | `src/pdf.ts` | PDF del rapportino (jsPDF, caricato solo quando serve) |
 | `src/main.ts` | interfaccia |

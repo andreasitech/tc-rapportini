@@ -36,6 +36,7 @@
     <main id="screen-day" class="screen" hidden>
       <header class="bar">
         <button id="change-project" type="button" class="ghost project-name" title="Cambia cantiere"></button>
+        <button id="open-machines" type="button" class="ghost machines-btn" title="Macchine WorksManager">🚜 Macchine</button>
         <span id="status-badge" class="badge"></span>
       </header>
       <nav class="date-nav">
@@ -48,6 +49,26 @@
       <div id="report"></div>
       <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
       <footer class="actions" id="actions"></footer>
+    </main>
+
+    <!-- macchine WorksManager del cantiere -->
+    <main id="screen-machines" class="screen" hidden>
+      <header class="bar">
+        <button id="m-back" type="button" class="ghost">‹ Rapportino</button>
+        <button id="m-refresh" type="button" class="ghost">Aggiorna</button>
+      </header>
+      <h1 id="m-project"></h1>
+      <p id="m-link" class="small muted"></p>
+      <p id="m-msg" class="msg"></p>
+      <button id="m-login" type="button" class="primary block" hidden>Accedi a WorksManager</button>
+      <div id="m-body" hidden>
+        <div id="m-kpis" class="mkpis"></div>
+        <div id="m-designs" class="mdesigns" hidden></div>
+        <div id="m-map" class="mmap"></div>
+        <div class="legend"><span><i class="pin fresh"></i>Ultima ora</span><span><i class="pin today"></i>Oggi</span><span><i class="pin old"></i>Prima di oggi</span></div>
+        <ul id="m-list" class="mlist"></ul>
+        <p class="small muted">WorksManager fornisce solo l'ultima posizione trasmessa da ogni dispositivo, senza ore di lavoro.</p>
+      </div>
     </main>
 
     <!-- scelta di una lavorazione -->
