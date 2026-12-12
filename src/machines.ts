@@ -1,8 +1,8 @@
 // Schermata "Macchine" dell'app: le macchine WorksManager del cantiere viste dal telefono.
 // Stessi dati dell'estensione Macchine in Trimble Connect; la mappa si carica solo qui.
 import { smConfigured, smLoggedIn, smLoginRedirect } from "./sm/auth";
-import { deviceKind, deviceLabel, projectStatus, statusLabel, type DeviceStatus } from "./sm/api";
-import { demoStatus } from "./sm/demo";
+import { deviceKind, deviceLabel, projectStatus, sm, statusLabel, type DeviceStatus, type SmProjectDesign } from "./sm/api";
+import { demoProjectDesigns, demoStatus } from "./sm/demo";
 import { designCheck, freshness, isToday, minutesAgo, relTime } from "./sm/status";
 import type { Project, Store } from "./store";
 import type * as Leaflet from "leaflet";
@@ -14,6 +14,7 @@ let L: typeof Leaflet | null = null;
 let map: Leaflet.Map | null = null;
 let layer: Leaflet.LayerGroup | null = null;
 let status: DeviceStatus[] = [];
+let projectDesigns: SmProjectDesign[] = [];
 let timer: number | undefined;
 
 export const PENDING_MACHINES = "tc-rapportini-machines-pending";
@@ -60,7 +61,13 @@ async function load(store: Store, project: Project) {
       return;
     }
     $("m-link").textContent = `WorksManager: ${link.wmProjectName}`;
-    status = store.demo ? demoStatus() : await projectStatus(link.wmProjectId, (d, t) => note(`Lettura delle macchine… ${d} di ${t}`));
+    if (store.demo) { status = demoStatus(); projectDesigns = demoProjectDesigns(); }
+    else {
+      [status, projectDesigns] = await Promise.all([
+        projectStatus(link.wmProjectId, (d, t) => note(`Lettura delle macchine… ${d} di ${t}`)),
+        sm.projectDesigns(link.wmProjectId).catch(() => [] as SmProjectDesign[]),
+      ]);
+    }
     body.hidden = false;
     render();
     note(`Aggiornato alle ${new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}${store.demo ? " · dati di esempio" : ""}`);
@@ -79,7 +86,7 @@ function render() {
   const today = st.filter((s) => isToday(s.coords?.lastReportedAt)).length;
   const fresh = st.filter((s) => freshness(s.coords?.lastReportedAt) === "fresh").length;
   const silent = st.filter((s) => minutesAgo(s.coords?.lastReportedAt) > 1440).length;
-  const designs = designCheck(st);
+  const designs = designCheck(st, projectDesigns);
   const bad = designs.filter((d) => d.mismatch);
 
   $("m-kpis").innerHTML = [
@@ -91,7 +98,8 @@ function render() {
   $("m-designs").innerHTML = bad.length ? bad.map((d) => `
     <div class="mdesign">
       <strong>⚠ ${esc(d.name)}</strong>
-      ${d.versions.filter((v) => v.v !== d.latest).map((v) => `<p>${v.devices.map(esc).join(", ")} su <b>v${esc(v.v)}</b>, la più recente è v${esc(d.latest)}</p>`).join("")}
+      ${d.devices.filter((x) => x.outdated).map((x) => `<p>${esc(x.label)} su <b>v${esc(x.v)}</b>: la versione ${d.officialFromProject ? "ufficiale" : "più recente"} è v${esc(d.official)}</p>`).join("")}
+      ${d.versionComment ? `<p class="small">Ultima modifica: «${esc(d.versionComment)}»</p>` : ""}
     </div>`).join("") : "";
   $("m-designs").hidden = !bad.length;
 
@@ -100,9 +108,14 @@ function render() {
     return `<li data-dev="${esc(s.device.id)}">
       <i class="pin ${f}"></i>
       <div><strong>${esc(statusLabel(s))}</strong>${statusLabel(s) !== deviceLabel(s.device) ? `<small>${esc(deviceLabel(s.device))}</small>` : ""}
-        <small>${esc(deviceKind(s.device))}</small>
+        <small>${esc(s.machine?.type ?? deviceKind(s.device))}${s.machine?.make || s.machine?.model ? ` · ${esc([s.machine?.make, s.machine?.model].filter(Boolean).join(" "))}` : ""}</small>
+        ${s.machine?.operator ? `<small>Operatore: ${esc(s.machine.operator)}</small>` : ""}
         <small class="${f === "old" || f === "none" ? "warn" : ""}">Ultima trasmissione: ${relTime(s.coords?.lastReportedAt)}</small>
-        ${s.designs.length ? `<small>Design: ${s.designs.map((d) => `${esc(d.name)} v${esc(d.version ?? "?")}`).join(", ")}</small>` : ""}
+        ${s.designs.length ? `<small>Design: ${s.designs.map((d) => {
+          const off = projectDesigns.find((p) => p.id === d.id)?.version;
+          const old = off != null && d.version != null && String(off) !== String(d.version);
+          return `${esc(d.name)} <span class="${old ? "bad" : ""}">v${esc(d.version ?? "?")}${old ? ` (ufficiale v${esc(off)})` : ""}</span>`;
+        }).join(", ")}</small>` : ""}
       </div>
     </li>`;
   }).join("") || `<li class="muted">Nessun dispositivo nel progetto WorksManager.</li>`;

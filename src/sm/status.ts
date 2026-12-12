@@ -1,6 +1,7 @@
 // Lettura dello stato delle macchine WorksManager: quanto è recente l'ultima trasmissione
-// e se lo stesso design è caricato in versioni diverse su dispositivi diversi.
-import { statusLabel, type DeviceStatus } from "./api";
+// e quali macchine lavorano su una versione di design diversa da quella ufficiale del progetto.
+// Condiviso tra l'estensione Macchine (tc-avanzamento) e l'app dei rapportini (copia).
+import { statusLabel, type DeviceStatus, type SmProjectDesign } from "./api";
 
 export const minutesAgo = (iso?: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 60000 : Infinity);
 export const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
@@ -23,22 +24,44 @@ export function relTime(iso?: string | null): string {
 }
 
 export interface DesignCheck {
+  id: string;
   name: string;
-  latest: string;
-  versions: { v: string; devices: string[] }[];
+  /** versione di riferimento: quella del progetto WorksManager, o la più alta in uso se il progetto non risponde */
+  official: string;
+  officialFromProject: boolean;
+  status?: string | null;
+  versionComment?: string | null;
+  lastModifiedBy?: string | null;
+  lastModifiedAt?: string | null;
+  devices: { label: string; v: string; outdated: boolean }[];
   mismatch: boolean;
 }
 
-export function designCheck(st: DeviceStatus[]): DesignCheck[] {
-  const byName = new Map<string, Map<string, string[]>>();
-  for (const s of st) for (const d of s.designs) {
-    const v = d.version == null ? "?" : String(d.version);
-    const m = byName.get(d.name) ?? new Map<string, string[]>();
-    m.set(v, [...(m.get(v) ?? []), statusLabel(s)]);
-    byName.set(d.name, m);
+export function designCheck(st: DeviceStatus[], project: SmProjectDesign[] = []): DesignCheck[] {
+  const byId = new Map<string, DesignCheck>();
+  const key = (id: string | undefined, name: string) => id || `name:${name}`;
+  for (const d of project) {
+    if (d.status && /DELETED/i.test(d.status)) continue;
+    byId.set(key(d.id, d.name), {
+      id: d.id, name: d.name, official: d.version == null ? "?" : String(d.version), officialFromProject: d.version != null,
+      status: d.status, versionComment: d.versionComment, lastModifiedBy: d.lastModifiedBy, lastModifiedAt: d.lastModifiedAt,
+      devices: [], mismatch: false,
+    });
   }
-  return [...byName].map(([name, versions]) => {
-    const vs = [...versions.keys()].sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
-    return { name, latest: vs[0], versions: vs.map((v) => ({ v, devices: versions.get(v)! })), mismatch: vs.length > 1 };
-  }).sort((a, b) => Number(b.mismatch) - Number(a.mismatch) || a.name.localeCompare(b.name, "it"));
+  for (const s of st) for (const d of s.designs) {
+    const k = byId.has(key(d.id, d.name)) ? key(d.id, d.name) : [...byId.keys()].find((x) => byId.get(x)!.name === d.name) ?? key(d.id, d.name);
+    const c = byId.get(k) ?? { id: d.id, name: d.name, official: "?", officialFromProject: false, devices: [], mismatch: false };
+    c.devices.push({ label: statusLabel(s), v: d.version == null ? "?" : String(d.version), outdated: false });
+    byId.set(k, c);
+  }
+  for (const c of byId.values()) {
+    if (!c.officialFromProject) {
+      const vs = c.devices.map((x) => Number(x.v)).filter((n) => Number.isFinite(n));
+      c.official = vs.length ? String(Math.max(...vs)) : "?";
+    }
+    for (const dv of c.devices) dv.outdated = c.official !== "?" && dv.v !== c.official;
+    c.mismatch = c.devices.some((x) => x.outdated);
+  }
+  return [...byId.values()].sort((a, b) =>
+    Number(b.mismatch) - Number(a.mismatch) || Number(b.devices.length > 0) - Number(a.devices.length > 0) || a.name.localeCompare(b.name, "it"));
 }

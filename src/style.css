@@ -153,3 +153,4 @@ label input, label select { margin-top: 4px; color: var(--text); }
 .mlist li div { display: flex; flex-direction: column; gap: 1px; }
 .mlist small { color: var(--muted); font-size: 12.5px; }
 .mlist small.warn { color: var(--warn); font-weight: 600; }
+.mlist .bad { color: var(--err); font-weight: 600; }
