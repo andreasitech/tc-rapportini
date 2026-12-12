@@ -76,12 +76,42 @@ async function all<T>(path: string): Promise<T[]> {
 
 const enc = encodeURIComponent;
 
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+let logged = 0;
+
+/**
+ * Le guide mostrano lat, lon, ellipsoidalHeight, lastReportedAt; si accettano anche le forme
+ * più comuni (latitude/longitude, oggetti annidati, altri nomi per la data) e si registra in console
+ * un esempio della risposta reale, per adattare la lettura ai dati veri.
+ */
+function normalizeCoords(deviceId: string, raw: unknown): SmCoordinates | null {
+  if (logged++ < 2) console.info("[macchine] esempio di risposta coordinate", JSON.stringify(raw));
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const inner = (r.coordinates ?? r.position ?? r.location ?? r.lastPosition ?? r.geo ?? r) as Record<string, unknown>;
+  const pick = (o: Record<string, unknown>, keys: string[]) => { for (const k of keys) if (o?.[k] !== undefined && o[k] !== null) return o[k]; return undefined; };
+  const lat = num(pick(inner, ["lat", "latitude", "Lat", "Latitude", "y"]) ?? pick(r, ["lat", "latitude"]));
+  const lon = num(pick(inner, ["lon", "lng", "long", "longitude", "Lon", "Longitude", "x"]) ?? pick(r, ["lon", "lng", "longitude"]));
+  const when = pick(r, ["lastReportedAt", "reportedAt", "lastReported", "timestamp", "time", "dateTime", "lastUpdated", "updatedAt"])
+    ?? pick(inner, ["lastReportedAt", "reportedAt", "timestamp", "time"]);
+  if (lat === null || lon === null) return when ? { deviceId, lat: NaN, lon: NaN, lastReportedAt: String(when) } : null;
+  return {
+    deviceId,
+    lat, lon,
+    ellipsoidalHeight: num(pick(inner, ["ellipsoidalHeight", "height", "elevation", "alt", "altitude", "h"]) ?? pick(r, ["ellipsoidalHeight", "height", "elevation"])),
+    correctionSource: (pick(inner, ["correctionSource"]) ?? pick(r, ["correctionSource", "correction"])) as string | null ?? null,
+    lastReportedAt: when ? String(when) : null,
+  };
+}
+
 export const sm = {
   accounts: () => all<{ id: string; name: string }>("/accounts"),
   projects: () => all<SmProject>("/projects"),
   accountDevices: (accountId: string) => all<SmDevice>(`/accounts/${enc(accountId)}/devices`),
   projectDevices: (projectId: string) => all<SmDevice>(`/projects/${enc(projectId)}/devices`),
-  coordinates: (deviceId: string) => req<SmCoordinates>(`/devices/${enc(deviceId)}/coordinates`),
+  coordinates: async (deviceId: string) => normalizeCoords(deviceId, await req<unknown>(`/devices/${enc(deviceId)}/coordinates`)),
   designs: (projectId: string, deviceId: string) => all<SmDesign>(`/projects/${enc(projectId)}/devices/${enc(deviceId)}/designs`),
 };
 
@@ -105,6 +135,7 @@ export interface DeviceStatus {
 
 export async function projectStatus(projectId: string, progress?: (done: number, total: number) => void): Promise<DeviceStatus[]> {
   const devices = await sm.projectDevices(projectId);
+  if (devices[0]) console.info("[macchine] esempio di dispositivo", JSON.stringify(devices[0]));
   let done = 0;
   return pool(devices, 4, async (device) => {
     const [c, d] = await Promise.allSettled([sm.coordinates(device.id), sm.designs(projectId, device.id)]);
