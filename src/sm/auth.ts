@@ -8,7 +8,7 @@
 // - redirect (dall'app dei rapportini sul telefono): salva il token e torna alla pagina di partenza
 
 /** Client ID dell'app "Macchine WorksManager" nella Developer Console. Vuoto = modalità demo. */
-export const SM_CLIENT_ID = "";
+export const SM_CLIENT_ID = "02f8efe7-6e92-4db4-8a0f-7258fa21a33b";
 export const SM_SCOPE = "openid site-management";
 export const SM_REDIRECT = "https://andreasitech.github.io/tc-avanzamento/worksmanager-callback.html";
 const AUTH = "https://id.trimble.com/oauth";
