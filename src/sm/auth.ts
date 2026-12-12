@@ -10,7 +10,7 @@
 /** Client ID dell'app "Macchine WorksManager" nella Developer Console. Vuoto = modalità demo. */
 export const SM_CLIENT_ID = "02f8efe7-6e92-4db4-8a0f-7258fa21a33b";
 export const SM_SCOPE = "openid site-management";
-export const SM_REDIRECT = "https://andreasitech.github.io/tc-avanzamento/worksmanager-callback.html";
+export const SM_REDIRECT = import.meta.env.DEV || location.hostname === "localhost" ? `${location.origin}/worksmanager-callback.html` : "https://andreasitech.github.io/tc-avanzamento/worksmanager-callback.html";
 const AUTH = "https://id.trimble.com/oauth";
 
 const TOKEN_KEY = "tc-sitemgmt-auth";
@@ -39,24 +39,32 @@ async function authorizeUrl(mode: "popup" | "redirect", returnTo: string): Promi
   })}`;
 }
 
-/** Accesso in una finestra separata (le pagine di login non si aprono dentro l'iframe di Trimble Connect) */
+/**
+ * Accesso in una finestra separata (le pagine di login non si aprono dentro l'iframe di Trimble Connect).
+ * Dentro l'iframe il browser tiene una memoria separata da quella della finestra di login:
+ * per questo i dati PKCE restano qui in memoria e la pagina di ritorno rimanda il codice con postMessage.
+ */
 export async function smLoginPopup(): Promise<void> {
   const w = window.open("about:blank", "tc-sitemgmt-login", "width=520,height=720");
   if (!w) throw new Error("il browser ha bloccato la finestra di accesso: consenti i popup per questa pagina");
-  w.location.href = await authorizeUrl("popup", location.href);
-  await new Promise<void>((resolve, reject) => {
-    const timer = window.setInterval(() => {
-      if (smLoggedIn()) { done(); resolve(); }
-      else if (w.closed) { done(); reject(new Error("accesso annullato")); }
-    }, 500);
+  const verifier = random(48);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = `p.${random(16)}`;
+  w.location.href = `${AUTH}/authorize?${new URLSearchParams({
+    response_type: "code", client_id: SM_CLIENT_ID, redirect_uri: SM_REDIRECT, scope: SM_SCOPE,
+    state, code_challenge: challenge, code_challenge_method: "S256",
+  })}`;
+  const code = await new Promise<string>((resolve, reject) => {
+    const timeout = window.setTimeout(() => { done(); reject(new Error("tempo scaduto: riprova l'accesso")); }, 5 * 60 * 1000);
     const onMsg = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.data?.type !== "tc-sitemgmt") return;
+      if (e.origin !== location.origin || e.data?.type !== "tc-sitemgmt-code" || e.data.state !== state) return;
       done();
-      e.data.ok ? resolve() : reject(new Error(e.data.error ?? "accesso non riuscito"));
+      e.data.code ? resolve(e.data.code) : reject(new Error(e.data.error ?? "accesso non riuscito"));
     };
-    const done = () => { clearInterval(timer); window.removeEventListener("message", onMsg); };
+    const done = () => { clearTimeout(timeout); window.removeEventListener("message", onMsg); };
     window.addEventListener("message", onMsg);
   });
+  write(await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: SM_REDIRECT, client_id: SM_CLIENT_ID, code_verifier: verifier }));
 }
 
 /** Accesso nella stessa finestra (telefono): si torna alla pagina attuale a login completato */
@@ -75,7 +83,15 @@ async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
   return { access: d.access_token, refresh: d.refresh_token, expiresAt: Date.now() + (Number(d.expires_in) || 3600) * 1000 };
 }
 
-/** Eseguita dalla pagina di ritorno: scambia il codice con i token. Restituisce dove tornare. */
+/** Dati salvati da smLoginRedirect, se la pagina di ritorno è nella stessa memoria (stesso sito, non iframe) */
+export function smPendingRedirect(state: string | null): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PKCE_KEY) ?? "null") as { state: string } | null;
+    return !!saved && saved.state === state;
+  } catch { return false; }
+}
+
+/** Eseguita dalla pagina di ritorno nel flusso con redirect: scambia il codice con i token. Restituisce dove tornare. */
 export async function smCompleteLogin(): Promise<{ mode: "popup" | "redirect"; returnTo: string }> {
   const url = new URL(location.href);
   const saved = JSON.parse(localStorage.getItem(PKCE_KEY) ?? "null") as { verifier: string; state: string; mode: "popup" | "redirect"; returnTo: string } | null;
