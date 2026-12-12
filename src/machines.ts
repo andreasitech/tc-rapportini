@@ -1,7 +1,7 @@
 // Schermata "Macchine" dell'app: le macchine WorksManager del cantiere viste dal telefono.
 // Stessi dati dell'estensione Macchine in Trimble Connect; la mappa si carica solo qui.
 import { smConfigured, smLoggedIn, smLoginRedirect } from "./sm/auth";
-import { deviceKind, deviceLabel, projectStatus, type DeviceStatus } from "./sm/api";
+import { deviceKind, deviceLabel, projectStatus, statusLabel, type DeviceStatus } from "./sm/api";
 import { demoStatus } from "./sm/demo";
 import { designCheck, freshness, isToday, minutesAgo, relTime } from "./sm/status";
 import type { Project, Store } from "./store";
@@ -99,7 +99,7 @@ function render() {
     const f = freshness(s.coords?.lastReportedAt);
     return `<li data-dev="${esc(s.device.id)}">
       <i class="pin ${f}"></i>
-      <div><strong>${esc(deviceLabel(s.device))}</strong>
+      <div><strong>${esc(statusLabel(s))}</strong>${statusLabel(s) !== deviceLabel(s.device) ? `<small>${esc(deviceLabel(s.device))}</small>` : ""}
         <small>${esc(deviceKind(s.device))}</small>
         <small class="${f === "old" || f === "none" ? "warn" : ""}">Ultima trasmissione: ${relTime(s.coords?.lastReportedAt)}</small>
         ${s.designs.length ? `<small>Design: ${s.designs.map((d) => `${esc(d.name)} v${esc(d.version ?? "?")}`).join(", ")}</small>` : ""}
@@ -109,12 +109,17 @@ function render() {
   $("m-list").onclick = (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>("[data-dev]")?.dataset.dev;
     const s = status.find((x) => x.device.id === id);
-    if (s?.coords && map) { map.setView([s.coords.lat, s.coords.lon], 18); $("m-map").scrollIntoView({ behavior: "smooth", block: "center" }); }
+    if (s?.coords && Number.isFinite(s.coords.lat) && map) { map.setView([s.coords.lat, s.coords.lon], 18); $("m-map").scrollIntoView({ behavior: "smooth", block: "center" }); }
   };
   void renderMap(st);
 }
 
 async function renderMap(st: DeviceStatus[]) {
+  const withPos = st.filter((s) => s.coords && Number.isFinite(s.coords.lat) && Number.isFinite(s.coords.lon));
+  $("m-map").hidden = !withPos.length;
+  $("m-legend").hidden = !withPos.length;
+  $("m-nomap").hidden = !!withPos.length || !st.length;
+  if (!withPos.length) return;
   if (!L) {
     const mod = await import("leaflet");
     await import("leaflet/dist/leaflet.css");
@@ -133,8 +138,8 @@ async function renderMap(st: DeviceStatus[]) {
     const c = s.coords;
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lon)) continue;
     L.marker([c.lat, c.lon], {
-      icon: L.divIcon({ className: "", html: `<div class="map-pin ${freshness(c.lastReportedAt)}"><span>${esc(deviceLabel(s.device))}</span></div>`, iconSize: [0, 0] }),
-    }).bindPopup(`<strong>${esc(deviceLabel(s.device))}</strong><br>${relTime(c.lastReportedAt)}`).addTo(layer!);
+      icon: L.divIcon({ className: "", html: `<div class="map-pin ${freshness(c.lastReportedAt)}"><span>${esc(statusLabel(s))}</span></div>`, iconSize: [0, 0] }),
+    }).bindPopup(`<strong>${esc(statusLabel(s))}</strong><br>${relTime(c.lastReportedAt)}`).addTo(layer!);
     pts.push([c.lat, c.lon]);
   }
   if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 18 });

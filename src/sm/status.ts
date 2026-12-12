@@ -1,6 +1,6 @@
 // Lettura dello stato delle macchine WorksManager: quanto è recente l'ultima trasmissione
 // e se lo stesso design è caricato in versioni diverse su dispositivi diversi.
-import { deviceLabel, type DeviceStatus } from "./api";
+import { statusLabel, type DeviceStatus } from "./api";
 
 export const minutesAgo = (iso?: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 60000 : Infinity);
 export const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
@@ -34,7 +34,7 @@ export function designCheck(st: DeviceStatus[]): DesignCheck[] {
   for (const s of st) for (const d of s.designs) {
     const v = d.version == null ? "?" : String(d.version);
     const m = byName.get(d.name) ?? new Map<string, string[]>();
-    m.set(v, [...(m.get(v) ?? []), deviceLabel(s.device)]);
+    m.set(v, [...(m.get(v) ?? []), statusLabel(s)]);
     byName.set(d.name, m);
   }
   return [...byName].map(([name, versions]) => {

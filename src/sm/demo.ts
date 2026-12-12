@@ -12,6 +12,7 @@ export function demoStatus(): DeviceStatus[] {
   const base = { lat: 45.4642, lon: 9.19 };
   const d = (id: string, name: string, app: string, machine: string | null, dLat: number, dLon: number, minAgo: number | null, design: [string, number][]): DeviceStatus => ({
     device: { id: `trn::profilex:eu-west-1:device:${id}`, name, appName: app, appVersion: "2026.10", associatedMachineId: machine },
+    machine: null,
     coords: minAgo === null ? null : { deviceId: id, lat: base.lat + dLat, lon: base.lon + dLon, ellipsoidalHeight: 168.4 + dLat * 100, correctionSource: "VRS", lastReportedAt: ago(minAgo) },
     designs: design.map(([n, v], i) => ({ id: `${id}-d${i}`, name: n, version: v })),
   });

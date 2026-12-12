@@ -3,7 +3,7 @@ import { completeLogin, isDemo, isLoggedIn, login, logout, userName } from "./au
 import { CAUSES, WEATHER, doneBefore, emptyReport, today, type Plan, type PlanActivity, type Report } from "./report";
 import { makeStore, photoBlob, type Project } from "./store";
 import { smConfigured, smLoggedIn, smLoginRedirect } from "./sm/auth";
-import { deviceKind, deviceLabel, projectStatus } from "./sm/api";
+import { deviceKind, deviceLabel, projectStatus, statusLabel } from "./sm/api";
 import { demoStatus } from "./sm/demo";
 import { PENDING_MACHINES, openMachines } from "./machines";
 
@@ -422,9 +422,9 @@ async function importFromWorksManager() {
     const day = report.date;
     const seen = st.filter((s) => s.coords?.lastReportedAt && localDay(s.coords.lastReportedAt) === day);
     const have = new Set(report.equipment.map((m) => m.wm?.deviceId ?? m.name.toLowerCase()));
-    const added = seen.filter((s) => !have.has(s.device.id) && !have.has(deviceLabel(s.device).toLowerCase()));
+    const added = seen.filter((s) => !have.has(s.device.id) && !have.has(statusLabel(s).toLowerCase()) && !have.has(deviceLabel(s.device).toLowerCase()));
     for (const s of added) {
-      report.equipment.push({ name: deviceLabel(s.device), hours: null, wm: { deviceId: s.device.id, kind: deviceKind(s.device), lastReportedAt: s.coords?.lastReportedAt ?? null } });
+      report.equipment.push({ name: statusLabel(s), hours: null, wm: { deviceId: s.device.id, kind: deviceKind(s.device), lastReportedAt: s.coords?.lastReportedAt ?? null } });
     }
     keepDraft();
     renderReport();
